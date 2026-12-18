@@ -32,8 +32,9 @@ class MemberServiceTest {
     MemberRepository repository = mock(MemberRepository.class);
     UserBookRepository userBookRepository = mock(UserBookRepository.class);
     UserBookService userBookService = mock(UserBookService.class);
+    SnsNotifier notifier = mock(SnsNotifier.class);
     MemberService service = new MemberService(repository, encoder, jwtConfig.jwtEncoder(key), jwtConfig.jwtDecoder(key),
-            userBookRepository, userBookService);
+            userBookRepository, userBookService, notifier);
 
     LoginResponse login() {
         Member member = new Member(1L, "reader@example.com", encoder.encode("bookLover123"));
@@ -61,7 +62,7 @@ class MemberServiceTest {
         String forged = login().refreshToken();
         SecretKey otherKey = jwtConfig.jwtSigningKey("ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=");
         service = new MemberService(repository, encoder, jwtConfig.jwtEncoder(otherKey), jwtConfig.jwtDecoder(otherKey),
-                userBookRepository, userBookService);
+                userBookRepository, userBookService, notifier);
 
         assertUnauthorized(forged);
     }
@@ -84,6 +85,16 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.signup(new SignupRequest("Reader@Example.com", "bookLover123")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_EMAIL));
+        verify(notifier, never()).memberSignedUp(any());
+    }
+
+    @Test
+    void 가입하면_운영자_알림을_보낸다() {
+        when(repository.save(any())).thenReturn(new Member(5L, "reader@example.com", "hash"));
+
+        service.signup(new SignupRequest("reader@example.com", "bookLover123"));
+
+        verify(notifier).memberSignedUp(5L);
     }
 
     @Test

@@ -37,8 +37,9 @@ class UserBookServiceTest {
     MemberRepository memberRepository = mock(MemberRepository.class);
     BookCalendarRepository calendarRepository = mock(BookCalendarRepository.class);
     SupabaseCoverStorage storage = mock(SupabaseCoverStorage.class);
+    SnsNotifier notifier = mock(SnsNotifier.class);
     UserBookService service = new UserBookService(
-            userBookRepository, reviewRepository, bookRepository, memberRepository, calendarRepository, storage);
+            userBookRepository, reviewRepository, bookRepository, memberRepository, calendarRepository, storage, notifier);
 
     LocalDate today = LocalDate.now();
     Instant created = Instant.parse("2026-12-01T00:00:00Z");
@@ -83,6 +84,7 @@ class UserBookServiceTest {
 
         assertThat(res.startedAt()).isEqualTo(started);
         assertThat(res.completedAt()).isEqualTo(today);
+        verify(notifier).bookCompleted(1L, null);
     }
 
     @Test
@@ -165,6 +167,7 @@ class UserBookServiceTest {
         assertThat(res.readingStatus()).isEqualTo(ReadingStatus.COMPLETED);
         assertThat(res.startedAt()).isEqualTo(LocalDate.of(2026, 11, 1));
         assertThat(res.completedAt()).isEqualTo(LocalDate.of(2026, 11, 25));
+        verify(notifier, never()).bookCompleted(any(), any());
     }
 
     @Test

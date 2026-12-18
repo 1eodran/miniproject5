@@ -43,6 +43,7 @@ public class MemberService {
     private final JwtDecoder jwtDecoder;
     private final UserBookRepository userBookRepository;
     private final UserBookService userBookService;
+    private final SnsNotifier notifier;
 
 
     private static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(30);
@@ -68,6 +69,7 @@ public class MemberService {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
 
+        notifier.memberSignedUp(savedMember.getId());
         return new SignupResponse(savedMember.getId(), savedMember.getEmail());
     }
 
