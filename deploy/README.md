@@ -31,14 +31,16 @@ nginx가 화면 요청에는 React 파일을, `/api/v1/`과 `/actuator/health` �
 | `../appspec.yml` | CodeDeploy: 중지 → 복사 → 시작 → 헬스체크 (ALB 해제·등록은 CodeDeploy가 자동으로) |
 | `nginx/re-view.conf` | nginx: React 제공, API·헬스체크 프록시, 업로드 10MB, 대기 180초 |
 | `re-view.service` | systemd: Spring을 `127.0.0.1:8080`에서 실행, 로그 파일 `/var/log/re-view/app.log` |
-| `scripts/start.sh` | SSM `/team13/*` → `/etc/re-view.env`, Spring·nginx·CloudWatch Agent (재)시작 |
+| `scripts/start.sh` | SSM `/team13/env` → `/etc/re-view.env`, Spring·nginx·CloudWatch Agent (재)시작 |
 | `scripts/validate.sh` | nginx를 거쳐 `/actuator/health`(DB 포함)와 React `index.html` 확인 |
 | `cloudwatch-agent.json` | 로그 3개(`/re-view/app`, `nginx-access`, `nginx-error`) + 메모리·디스크 지표 |
 | `user-data.sh` | Launch Template: Java 17, nginx, CloudWatch Agent, CodeDeploy Agent 설치 |
 
 ## 설정 순서
 
-### 1. SSM Parameter Store (SecureString, 이름 `/team13/<환경변수>`)
+### 1. SSM Parameter Store: 파라미터 하나 `/team13/env`
+
+이름 `/team13/env`, 계층 **표준**, 유형 **보안 문자열**(KMS 키 `alias/aws/ssm`), 값에는 백엔드 `.env`와 같은 형식(`이름=값` 한 줄씩)으로 아래 항목을 붙여 넣습니다. 값 하나를 바꿀 때도 이 파라미터 전체를 편집하고, 표준 계층이라 4KB까지 들어갑니다. 바꾼 값은 다음 배포(또는 `start.sh` 재실행) 때 서버에 반영됩니다.
 
 | 이름 | 값 |
 |---|---|
@@ -53,9 +55,9 @@ nginx가 화면 요청에는 React 파일을, `/api/v1/`과 `/actuator/health` �
 
 | Role | 권한 |
 |---|---|
-| EC2 (`re-view-ec2`, Launch Template에 지정) | `AmazonSSMManagedInstanceCore`, `CloudWatchAgentServerPolicy`, `ssm:GetParametersByPath` (`parameter/team13`, `parameter/team13/*`), `sns:Publish` (`re-view-events`만), `s3:GetObject` (파이프라인 아티팩트 버킷) |
+| EC2 (`re-view-ec2`, Launch Template에 지정) | `AmazonSSMManagedInstanceCore`, `CloudWatchAgentServerPolicy`, `ssm:GetParameter` (`parameter/team13/env`), `sns:Publish` (`re-view-events`만), `s3:GetObject` (파이프라인 아티팩트 버킷) |
 | CodeDeploy | `AWSCodeDeployRole` |
-| CodeBuild | 콘솔 기본 Role + `ssm:GetParameters` (`parameter/team13/*`) |
+| CodeBuild | 콘솔 기본 Role + `ssm:GetParameters` (`parameter/team13/env`) |
 | CodePipeline | 콘솔 기본 Role + `sns:Publish` (`re-view-approval`) |
 
 ### 3. SNS 토픽 3개와 이메일 구독

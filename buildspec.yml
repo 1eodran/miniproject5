@@ -4,11 +4,8 @@ version: 0.2
 
 env:
   parameter-store:
-    # @SpringBootTest가 실제 DB에 붙어 Flyway·스키마 검증을 하므로 필요
-    DB_URL: /team13/DB_URL
-    DB_USERNAME: /team13/DB_USERNAME
-    DB_PASSWORD: /team13/DB_PASSWORD
-    JWT_SECRET: /team13/JWT_SECRET
+    # .env 내용 전체를 담은 파라미터 하나. @SpringBootTest가 실제 DB에 붙어 Flyway·스키마 검증을 하므로 필요
+    APP_ENV: /team13/env
 
 phases:
   install:
@@ -19,6 +16,8 @@ phases:
     commands:
       # CodePipeline 소스 zip은 실행 권한이 빠질 수 있음
       - chmod +x gradlew deploy/scripts/*.sh
+      # Spring이 작업 폴더의 .env를 읽음 (application.yaml의 config.import). 아티팩트에는 넣지 않음
+      - printf '%s\n' "$APP_ENV" | tr -d '\r' > .env
       - ./gradlew test bootJar --no-daemon
       - cp build/libs/re_view-0.0.1-SNAPSHOT.jar app.jar
       # 같은 주소(CloudFront → ALB → nginx)로 API를 부르므로 상대경로. 하위 셸로 실행해 작업 폴더를 바꾸지 않음
