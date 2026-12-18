@@ -44,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({BookCalendarController.class, CoverController.class, MemberController.class, UserBookController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class})
-@TestPropertySource(properties = "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+@TestPropertySource(properties = {"JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+        "CORS_ALLOWED_ORIGINS=http://localhost:5173,https://d1234.cloudfront.net"})
 class SecurityConfigTest {
     @Autowired MockMvc mockMvc;
     @Autowired JwtEncoder jwtEncoder;
@@ -142,6 +143,23 @@ class SecurityConfigTest {
                         .header("Access-Control-Request-Headers", "authorization,content-type"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+    }
+
+    @Test
+    void CloudFront_주소에서_온_요청은_Host가_ALB_주소여도_CORS로_막지_않는다() throws Exception {
+        // CloudFront가 Host를 ALB 주소로 바꿔 보내므로 Spring은 같은 화면의 로그인 POST도 CORS 요청으로 검사함
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .header("Host", "re-view-alb-1.ap-northeast-2.elb.amazonaws.com")
+                        .header("Origin", "https://d1234.cloudfront.net")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"reader@example.com\",\"password\":\"bookLover123\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .header("Host", "re-view-alb-1.ap-northeast-2.elb.amazonaws.com")
+                        .header("Origin", "https://evil.example.com")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"reader@example.com\",\"password\":\"bookLover123\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
