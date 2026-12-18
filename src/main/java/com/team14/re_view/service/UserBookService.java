@@ -41,6 +41,7 @@ public class UserBookService {
     private final BookCalendarRepository bookCalendarRepository;
 
     private final SupabaseCoverStorage coverStorage;
+    private final SnsNotifier notifier;
 
     // 6.1 책 꽂기 (9.6.2)
     @Transactional
@@ -189,10 +190,15 @@ public class UserBookService {
         if (target == ReadingStatus.READING && completedAt != null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "완독한 책에만 완독한 날을 넣을 수 있습니다.");
         }
+        boolean newlyCompleted = target == ReadingStatus.COMPLETED && userBook.getReadingStatus() != ReadingStatus.COMPLETED;
         changeStatus(userBook, target, status != null, startedAt, completedAt);
         if (userBook.getStartedAt() != null && userBook.getCompletedAt() != null
                 && userBook.getCompletedAt().isBefore(userBook.getStartedAt())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "완독한 날은 읽기 시작한 날보다 빠를 수 없습니다.");
+        }
+        // 이미 완독한 책의 날짜만 고칠 때는 알리지 않음
+        if (newlyCompleted) {
+            notifier.bookCompleted(userBook.getMember().getId(), userBook.getBook().getTitle());
         }
     }
 
