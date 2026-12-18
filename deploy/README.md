@@ -31,14 +31,14 @@ nginx가 화면 요청에는 React 파일을, `/api/v1/`과 `/actuator/health` �
 | `../appspec.yml` | CodeDeploy: 중지 → 복사 → 시작 → 헬스체크 (ALB 해제·등록은 CodeDeploy가 자동으로) |
 | `nginx/re-view.conf` | nginx: React 제공, API·헬스체크 프록시, 업로드 10MB, 대기 180초 |
 | `re-view.service` | systemd: Spring을 `127.0.0.1:8080`에서 실행, 로그 파일 `/var/log/re-view/app.log` |
-| `scripts/start.sh` | SSM `/re-view/*` → `/etc/re-view.env`, Spring·nginx·CloudWatch Agent (재)시작 |
+| `scripts/start.sh` | SSM `/team13/*` → `/etc/re-view.env`, Spring·nginx·CloudWatch Agent (재)시작 |
 | `scripts/validate.sh` | nginx를 거쳐 `/actuator/health`(DB 포함)와 React `index.html` 확인 |
 | `cloudwatch-agent.json` | 로그 3개(`/re-view/app`, `nginx-access`, `nginx-error`) + 메모리·디스크 지표 |
 | `user-data.sh` | Launch Template: Java 17, nginx, CloudWatch Agent, CodeDeploy Agent 설치 |
 
 ## 설정 순서
 
-### 1. SSM Parameter Store (SecureString, 이름 `/re-view/<환경변수>`)
+### 1. SSM Parameter Store (SecureString, 이름 `/team13/<환경변수>`)
 
 | 이름 | 값 |
 |---|---|
@@ -53,9 +53,9 @@ nginx가 화면 요청에는 React 파일을, `/api/v1/`과 `/actuator/health` �
 
 | Role | 권한 |
 |---|---|
-| EC2 (`re-view-ec2`, Launch Template에 지정) | `AmazonSSMManagedInstanceCore`, `CloudWatchAgentServerPolicy`, `ssm:GetParametersByPath` (`parameter/re-view`, `parameter/re-view/*`), `sns:Publish` (`re-view-events`만), `s3:GetObject` (파이프라인 아티팩트 버킷) |
+| EC2 (`re-view-ec2`, Launch Template에 지정) | `AmazonSSMManagedInstanceCore`, `CloudWatchAgentServerPolicy`, `ssm:GetParametersByPath` (`parameter/team13`, `parameter/team13/*`), `sns:Publish` (`re-view-events`만), `s3:GetObject` (파이프라인 아티팩트 버킷) |
 | CodeDeploy | `AWSCodeDeployRole` |
-| CodeBuild | 콘솔 기본 Role + `ssm:GetParameters` (`parameter/re-view/*`) |
+| CodeBuild | 콘솔 기본 Role + `ssm:GetParameters` (`parameter/team13/*`) |
 | CodePipeline | 콘솔 기본 Role + `sns:Publish` (`re-view-approval`) |
 
 ### 3. SNS 토픽 3개와 이메일 구독

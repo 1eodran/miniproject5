@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 User=re-view
-# start.sh가 SSM Parameter Store /re-view/* 로 만드는 파일 (root만 읽기)
+# start.sh가 SSM Parameter Store /team13/* 로 만드는 파일 (root만 읽기)
 EnvironmentFile=/etc/re-view.env
 # 8080은 같은 서버의 nginx만 접근 (보안 그룹이 잘못 열려도 외부에서 못 붙음)
 Environment=SERVER_ADDRESS=127.0.0.1
