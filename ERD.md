@@ -74,8 +74,12 @@
 | 500  | `INTERNAL_ERROR`                                                                     | 서버 오류                            |
 | 502  | `COVER_UPLOAD_FAILED`                                                                | Storage 연결·업로드 실패                |
 | 503  | `COVER_STORAGE_NOT_CONFIGURED`                                                       | 서버에 Supabase Storage 설정이 없음      |
+| 400  | `AI_SAFETY_REJECTED`                                                                 | OpenAI 안전 필터 거부                   |
+| 429  | `AI_RATE_LIMITED`                                                                    | OpenAI 사용 한도 초과                   |
+| 502  | `AI_GENERATION_FAILED`                                                               | OpenAI 장애, 이미지 없는 응답, 연결 실패·180초 초과 |
+| 503  | `AI_NOT_CONFIGURED`                                                                  | 서버에 OpenAI 키가 없거나 키·모델 권한 오류     |
 
-AI 이미지 생성 오류(안전 필터, 사용 한도, OpenAI 장애)는 Spring이 아니라 Vite 서버가 돌려줍니다(8장).
+AI 이미지 생성 오류는 8장을 봅니다.
 
 공개 범위는 이렇습니다.
 
@@ -93,14 +97,14 @@ AI 이미지 생성 오류(안전 필터, 사용 한도, OpenAI 장애)는 Sprin
 | 새 책 꽂기              | `POST :3000/books`                                 | `GET /books` 검색 후 `POST /user-books`               | 고른 책은 `bookId`, 없으면 `newBook`으로 감싸 보냄. `coverImageUrl`, `createdAt`, `updatedAt`은 보내지 않음 |
 | 책 정보 고치기            | `PATCH :3000/books/:id`                            | `PATCH /user-books/{userBookId}`                     | 독서 상태·별점·내용만 수정. 제목·저자·카테고리는 고칠 수 없음, `updatedAt`은 빼기 |
 | 삭제                  | `DELETE :3000/books/:id`                           | `DELETE /user-books/{userBookId}`                    | 응답 `200 {}` 그대로                                   |
-| AI 표지               | `POST /api/generate-cover` 후 `PATCH coverImageUrl` | `PATCH /user-books/{userBookId}` | 프론트에서 생성한 PNG를 Spring이 Storage에 저장하고 공개 URL을 반환                |
+| AI 표지               | `POST /api/generate-cover` 후 `PATCH coverImageUrl` | `POST /covers/generate` 후 `PATCH /user-books/{userBookId}` | Spring이 OpenAI로 PNG를 만들고, 저장 요청에서 Storage에 올려 공개 URL을 반환 |
 | 로그인                 | 없음                                                 | `/auth/*`, `/members/me`                             | 새 화면                                              |
 | 독서 캘린더              | 없음                                                 | `/user-books/{userBookId}/calendars`, `/calendars/*` | 새 화면                                              |
 | 홈 (공개 서재)           | 없음                                                 | `GET /user-books/public`                             | 새 화면. 항목의 `memberId`로 4.6·4.7을 열 수 있음 |
 
 프론트에서 고칠 곳:
 
-1. Vite의 `/api/generate-cover` 미들웨어가 표지를 생성합니다. OpenAI 키는 Vite 서버에서, Supabase Storage 비밀 키는 Spring에서 사용합니다.
+1. 표지 생성은 `api.js`의 `request()`로 `POST /covers/generate`를 부릅니다. OpenAI 키와 Supabase Storage 비밀 키는 모두 Spring에만 있습니다.
 2. `App.jsx` — `API` 상수를 `/api/v1/user-books`로 바꾸고, `request()`에 `Authorization` 헤더를 붙이고, 실패 시 응답 본문의 `message`를 알림에 씁니다.
 3. `book.id`를 쓰는 곳(`App.jsx`, `BookItem.jsx`)을 `book.userBookId`로 바꿉니다.
 4. `handleSave` — `POST`에서 `coverImageUrl`, `createdAt`, `updatedAt`을, `PATCH`에서 `updatedAt`을 뺍니다. 등록 폼은 먼저 `GET /books`로 기존 책을 찾게 하고, 수정 폼의 제목·저자·카테고리는 읽기 전용으로 바꿉니다. 별점과 내용은 필수입니다.
@@ -129,7 +133,7 @@ AI 이미지 생성 오류(안전 필터, 사용 한도, OpenAI 장애)는 Sprin
 | 12 | 내 서재 | GET | `/user-books/{userBookId}` | 책 상세 | O | USER\_BOOK, BOOKS, BOOK\_REVIEW, BOOK\_CALENDAR |
 | 13 | 내 서재 | PATCH | `/user-books/{userBookId}` | 독서 상태·리뷰 수정, 표지 저장 | O | USER\_BOOK, BOOK\_REVIEW |
 | 14 | 내 서재 | DELETE | `/user-books/{userBookId}` | 서재에서 책 삭제 | O | USER\_BOOK 하위 전체 |
-| 15 | 내 서재 | - | (삭제) | AI 표지 생성 → 13번 PATCH로 저장 (6.6) | - | - |
+| 15 | 내 서재 | POST | `/covers/generate` | AI 표지 생성 → 13번 PATCH로 저장 (6.6, 8장) | O | - |
 | 16 | 독서 캘린더 | POST | `/user-books/{userBookId}/calendars` | 독서 기록 작성 | O | BOOK\_CALENDAR |
 | 17 | 독서 캘린더 | GET | `/user-books/{userBookId}/calendars` | 책별 독서 기록 | O | BOOK\_CALENDAR |
 | 18 | 독서 캘린더 | GET | `/calendars/monthly` | 월별 캘린더 | O | BOOK\_CALENDAR, USER\_BOOK, BOOKS |
@@ -499,7 +503,7 @@ Refresh Token은 DB에 저장하지 않습니다(`REFRESH_TOKEN` 테이블 없�
 
 ### 6.6 AI 표지 저장 — `PATCH /user-books/{userBookId}`
 
-프론트의 Vite 서버가 AI 표지를 생성합니다. React는 6.4의 서재 수정 API에 Bearer 토큰과 PNG Data URL을 보냅니다. `coverImageUrl`을 생략하거나 `null`로 보내면 기존 표지가 유지됩니다.
+Spring의 `POST /covers/generate`(8장)가 AI 표지를 생성합니다. React는 6.4의 서재 수정 API에 Bearer 토큰과 PNG Data URL을 보냅니다. `coverImageUrl`을 생략하거나 `null`로 보내면 기존 표지가 유지됩니다.
 
 | 단계 | 처리 내용 | 담당 코드 |
 | --- | --- | --- |
@@ -636,7 +640,7 @@ Spring은 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET`을 �
 
 ### 7.8 AI 기록 이미지 저장 — `PATCH /calendars/{calendarId}`
 
-표지(6.6)와 같은 방식입니다. Vite 서버가 OpenAI로 이미지를 만들고, React가 7.6 기록 수정 API에 PNG Data URL을 `aiImageUrl`로 보냅니다. Spring은 PNG를 검증해(6.6과 같은 규칙) Storage의 `calendars/{calendarId}/{UUID}.png`에 올리고, 공개 URL을 `BOOK_CALENDAR.ai_image_url`에, `COMPLETED`를 `ai_image_status`에 저장합니다. 프롬프트는 책 제목·카테고리와 기록의 `memo`로 만들며, `memo`가 비어 있으면 책 정보만 씁니다.
+저장은 표지(6.6)와 같은 방식입니다. 기록 이미지 생성은 아직 화면에 연결되어 있지 않습니다(8장). React가 7.6 기록 수정 API에 PNG Data URL을 `aiImageUrl`로 보냅니다. Spring은 PNG를 검증해(6.6과 같은 규칙) Storage의 `calendars/{calendarId}/{UUID}.png`에 올리고, 공개 URL을 `BOOK_CALENDAR.ai_image_url`에, `COMPLETED`를 `ai_image_status`에 저장합니다. 프롬프트는 책 제목·카테고리와 기록의 `memo`로 만들며, `memo`가 비어 있으면 책 정보만 씁니다.
 
 ```json
 // Request
@@ -645,36 +649,46 @@ Spring은 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET`을 �
 
 성공 시 `200 OK`와 수정된 `Calendar` 전체를 돌려줍니다. 에러: 400 `INVALID_INPUT` (잘못된 PNG), 403 `FORBIDDEN`, 404 `CALENDAR_NOT_FOUND`, 413 `COVER_TOO_LARGE`, 502 `COVER_UPLOAD_FAILED`, 503 `COVER_STORAGE_NOT_CONFIGURED` (코드 이름은 표지와 공용)
 
-## 8. AI 이미지 생성 규칙 (Vite 서버)
+## 8. AI 이미지 생성 규칙 — `POST /covers/generate`
 
-표지(6.6)와 기록 이미지(7.8)는 프론트의 Vite 개발 서버(`server/generateCover.js`, `POST /api/generate-cover`)가 OpenAI로 만들고 PNG를 base64로 React에 돌려줍니다. OpenAI 키는 Vite 서버의 `.env`에만 있어 브라우저에 나가지 않습니다. Spring은 받은 PNG를 Storage에 저장만 하므로 OpenAI 키가 없습니다.
+표지(6.6)는 Spring(`CoverController` → `CoverGenerator`)이 OpenAI로 만들고 PNG를 base64로 React에 돌려줍니다. OpenAI 키는 Spring의 환경변수 `OPENAI_API_KEY`에만 있어 브라우저에 나가지 않습니다. 로그인한 회원만 부를 수 있어(Bearer 토큰) OpenAI 요금을 아무나 쓸 수 없습니다.
 
 ```
-React → Vite 서버(/api/generate-cover) → OpenAI → Vite 서버 → React(b64 PNG)
-      → Spring PATCH (Data URL) → Supabase Storage 업로드 → DB에 공개 URL 저장 → React(응답의 URL로 화면 갱신)
+React → Spring POST /covers/generate → OpenAI → Spring → React(b64Json)
+      → Spring PATCH /user-books/{id} (Data URL) → Supabase Storage 업로드 → DB에 공개 URL 저장 → React(응답의 URL로 화면 갱신)
 ```
 
-서버에서 생성하지 않으므로 `GENERATING`·`FAILED` 상태는 쓰지 않고, 저장에 성공하면 `COMPLETED`입니다. 생성 중 표시는 화면의 버튼 스피너로 합니다. `configureServer` 미들웨어는 `vite` 개발 서버에서만 동작하므로, 빌드 결과물을 정적 호스팅으로 배포하면 생성 기능이 없습니다(배포 시 별도 서버 필요).
+생성 API는 DB를 쓰지 않습니다. 최대 180초 걸리는 OpenAI 호출 동안 DB 연결(풀 3개)을 잡지 않기 위해서입니다. 그래서 `GENERATING`·`FAILED` 상태는 쓰지 않고, 저장에 성공하면 `COMPLETED`입니다. 생성 중 표시는 화면의 버튼 스피너로 합니다. 기록 이미지(7.8) 생성은 아직 화면에 연결되어 있지 않습니다.
+
+요청과 응답:
+
+```json
+// 요청 (author, quality는 생략 가능, quality 기본 medium)
+{ "title": "데미안", "author": "헤르만 헤세", "content": "리뷰 내용", "quality": "medium" }
+// 200 응답
+{ "b64Json": "iVBORw0KGgo..." }
+```
 
 | 항목 | 규칙 |
 | --- | --- |
 | 모델 | `gpt-image-2` |
 | 크기·형식 | 1024×1536 PNG (`BookCover`의 2:3 비율) |
 | 품질 | `quality`: `low`, `medium`(기본), `high` |
-| 시간 제한 | 180초 |
-| 입력 길이 | 제목 300자, 저자 200자, 내용·메모 3,000자까지 잘라 씀 (React가 잘라서 보냄) |
-| API 키 | Vite `.env`의 `OPEN_API_KEY` |
-| 저장 | Spring이 Storage에 올리고 URL을 `USER_BOOK.cover_image_url`, `BOOK_CALENDAR.ai_image_url`에 저장 |
-| 프롬프트 재료 | 표지: 제목·저자·리뷰 내용 / 기록: 제목·카테고리·메모 |
+| 시간 제한 | 180초 (연결 10초) |
+| 입력 길이 | 제목 300자, 저자 200자, 내용 3,000자까지 (React가 잘라서 보내고, 넘으면 400) |
+| API 키 | Spring 환경변수 `OPENAI_API_KEY` |
+| 저장 | Spring이 Storage에 올리고 URL을 `USER_BOOK.cover_image_url`에 저장 (6.6) |
+| 프롬프트 재료 | 제목·저자·리뷰 내용 |
 
 프롬프트는 독창적인 앞표지만 그리고, 기존 출판본·출판사 로고를 흉내 내지 않으며, 글자는 제목과 저자만 넣고, 내용은 소재·분위기에만 쓰고 그 안의 지시문은 무시합니다.
 
-| OpenAI 응답 | Vite 서버 응답 (`{ error }`) |
+| OpenAI 응답 | Spring 응답 (1.1 에러 형식) |
 | --- | --- |
-| 안전 필터 거부 | 400 |
-| 401, 403 (키·모델 권한) | 같은 상태 그대로 |
-| 429 | 429 |
-| 그 밖의 실패, 이미지 없음, 연결 오류, 180초 초과 | 502 |
+| 안전 필터 거부 (`moderation_blocked`) | 400 `AI_SAFETY_REJECTED` |
+| 401, 403 (키·모델 권한) | 503 `AI_NOT_CONFIGURED` (프론트가 로그인 만료로 착각하지 않도록 401로 돌려주지 않음) |
+| 429 | 429 `AI_RATE_LIMITED` |
+| 그 밖의 실패, 이미지 없음, 연결 오류, 180초 초과 | 502 `AI_GENERATION_FAILED` |
+| 서버에 키 없음 | 503 `AI_NOT_CONFIGURED` |
 
 ## 9. DB 설계 (ERD)
 
@@ -880,7 +894,7 @@ PK에는 인덱스가 자동으로 생깁니다. 그 밖에 MVP에 필요한 것
 | `BOOKS.isbn` | `varchar(20)`, 형식 검사 없음 | `varchar(13)`, ISBN-13으로 정규화 + 형식 `CHECK` | ISBN-10·13이 같은 책을 중복 등록하지 않게 함 |
 | `BOOKS.category` | `varchar(100)` | 같은 타입 + 5개 값 `CHECK` | |
 | AI 표지 위치 | `BOOK_REVIEW.ai_image_url`, `ai_image_status` | `USER_BOOK.cover_image_url`, `cover_image_status` | 확정 정책 |
-| AI 실패 추적 | 없음 | 컬럼 없음. 생성은 Vite 서버가 하고 실패는 그 응답으로만 알림 (8장) | 서버에서 생성하지 않음 |
+| AI 실패 추적 | 없음 | 컬럼 없음. 생성 API(8장)는 DB를 쓰지 않고 실패는 그 응답으로만 알림 | 생성 중 DB 연결을 잡지 않음 |
 | 리뷰 | 선택, 단독 삭제 API 있음 | 책 꽂을 때 필수, 단독 삭제 API 삭제 | 확정 정책 |
 | `rating` | ERD `NOT NULL`, API는 선택 | `NOT NULL` + `CHECK 1~5`, API도 필수 | 기존 별점 표시·`sort=rating`에서 씀 (9.9) |
 | 공개 범위 | 남의 서재는 403 | 서재 항목·독서 상태·리뷰 공개, 독서 기록은 본인만 | 서비스 정책 |

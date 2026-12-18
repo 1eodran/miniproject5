@@ -1,11 +1,13 @@
 package com.team14.re_view.config;
 
 import com.team14.re_view.controller.BookCalendarController;
+import com.team14.re_view.controller.CoverController;
 import com.team14.re_view.controller.MemberController;
 import com.team14.re_view.controller.UserBookController;
 import com.team14.re_view.dto.UserBookUpdateRequest;
 import com.team14.re_view.dto.auth.ReissueResponse;
 import com.team14.re_view.service.BookCalendarService;
+import com.team14.re_view.service.CoverGenerator;
 import com.team14.re_view.service.MemberService;
 import com.team14.re_view.service.UserBookService;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({BookCalendarController.class, MemberController.class, UserBookController.class})
+@WebMvcTest({BookCalendarController.class, CoverController.class, MemberController.class, UserBookController.class})
 @Import({SecurityConfig.class, JwtConfig.class, WebConfig.class})
 @TestPropertySource(properties = "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
 class SecurityConfigTest {
@@ -49,6 +51,7 @@ class SecurityConfigTest {
     @MockitoBean BookCalendarService bookCalendarService;
     @MockitoBean MemberService memberService;
     @MockitoBean UserBookService userBookService;
+    @MockitoBean CoverGenerator coverGenerator;
 
     String token(String tokenType, Instant expiresAt) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -100,6 +103,24 @@ class SecurityConfigTest {
                         .header("Authorization", "Bearer " + token("access", Instant.now().plusSeconds(60))))
                 .andExpect(status().isOk());
         verify(userBookService).update(7L, 12L, new UserBookUpdateRequest(null, null, null, data));
+    }
+
+    @Test
+    void 표지_생성은_로그인한_회원만_품질을_생략하면_medium() throws Exception {
+        String path = "/api/v1/covers/generate";
+        String body = "{\"title\":\"데미안\",\"author\":\"헤르만 헤세\",\"content\":\"새는 알에서 나온다\"}";
+        String auth = "Bearer " + token("access", Instant.now().plusSeconds(60));
+        when(coverGenerator.generate("데미안", "헤르만 헤세", "새는 알에서 나온다", "medium")).thenReturn("iVBORw0");
+
+        mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body).header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.b64Json").value("iVBORw0"));
+        mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).header("Authorization", auth)
+                        .content("{\"title\":\"데미안\",\"content\":\" \",\"quality\":\"ultra\"}"))
+                .andExpect(status().isBadRequest());
+        verify(coverGenerator).generate(any(), any(), any(), any());
     }
 
     @Test

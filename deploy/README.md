@@ -32,7 +32,7 @@ CloudWatch 알람 · 파이프라인 실패 ─► SNS re-view-alarms ─► �
 ### 1. SSM Parameter Store (SecureString)
 `/re-view/DB_URL`, `/re-view/DB_USERNAME`, `/re-view/DB_PASSWORD`, `/re-view/JWT_SECRET`,
 `/re-view/SUPABASE_URL`, `/re-view/SUPABASE_SECRET_KEY`, `/re-view/SUPABASE_STORAGE_BUCKET`,
-`/re-view/SNS_TOPIC_ARN` (3번에서 만든 `re-view-events` ARN)
+`/re-view/OPENAI_API_KEY` (AI 표지 생성), `/re-view/SNS_TOPIC_ARN` (3번에서 만든 `re-view-events` ARN)
 
 이름의 마지막 부분이 그대로 환경변수 이름이 됩니다.
 
@@ -74,7 +74,7 @@ CloudWatch 알람 · 파이프라인 실패 ─► SNS re-view-alarms ─► �
 ### 7. S3와 CloudFront
 - S3 `re-view-frontend-<고유값>` (퍼블릭 접근 차단 유지)
 - CloudFront 배포
-  - 오리진 ① S3 (OAC), 오리진 ② EC2 퍼블릭 DNS, HTTP only, 포트 8080, **Response timeout 60초**
+  - 오리진 ① S3 (OAC), 오리진 ② EC2 퍼블릭 DNS, HTTP only, 포트 8080, **Response timeout 60초** (AI 표지 `high` 품질이 60초를 넘으면 504: Service Quotas에서 CloudFront 오리진 응답 제한 시간을 최대 180초로 상향 요청)
   - Behavior `/api/*` → ②, `CachingDisabled`, `AllViewerExceptHostHeader`, 모든 HTTP 메서드
   - 기본 Behavior → ①, 압축 켜기, viewer request에 `cloudfront-spa-rewrite.js` 연결
   - Default root object `index.html`, **사용자 정의 오류 응답은 만들지 않음**
@@ -93,6 +93,6 @@ Source (`aivlestudy/miniproject4`, `miniproject5` 브랜치) → Build (`fronten
 - [ ] 배포 중 헬스체크가 실패하면 CodeDeploy가 배포 실패로 표시하고 `re-view-alarms` 메일이 옴
 
 ## 알려진 제한
-- **AI 표지 생성**: 프론트의 `/api/generate-cover`는 Vite 개발 서버에서만 동작합니다. 배포 환경에서는 동작하지 않으며, 백엔드로 옮기거나 별도 Node 서버가 필요합니다.
+- **AI 표지 생성 시간**: Spring은 OpenAI를 최대 180초 기다리지만 CloudFront 기본 제한은 60초입니다. 상향 전에는 `low`, `medium` 품질을 권장합니다.
 - CodeBuild 테스트는 팀이 함께 쓰는 Supabase DB에 연결됩니다 (로컬 테스트와 같은 DB).
 - EC2 1대 In-place 배포라서 재시작하는 동안 약 20초간 서비스가 중단됩니다.
