@@ -7,6 +7,10 @@ Wants=network-online.target
 User=re-view
 # start.sh가 SSM Parameter Store /re-view/* 로 만드는 파일 (root만 읽기)
 EnvironmentFile=/etc/re-view.env
+# 8080은 같은 서버의 nginx만 접근 (보안 그룹이 잘못 열려도 외부에서 못 붙음)
+Environment=SERVER_ADDRESS=127.0.0.1
+# CloudWatch Agent가 수집하는 로그 파일
+Environment=LOGGING_FILE_NAME=/var/log/re-view/app.log
 WorkingDirectory=/opt/re-view
 ExecStart=/usr/bin/java -jar /opt/re-view/app.jar
 # SIGTERM(143)으로 끝나는 것은 정상 종료

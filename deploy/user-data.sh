@@ -1,8 +1,8 @@
 #!/bin/bash
-# EC2 최초 1회 (Amazon Linux 2023): Java 17 + CodeDeploy Agent 설치
-# EC2를 만들 때 IAM Role을 먼저 붙여야 Agent가 자격증명을 얻음
+# Launch Template User data (Amazon Linux 2023): 서버가 처음 뜰 때 1회 설치.
+# 앱(JAR·React·nginx 설정)은 CodeDeploy가 ASG의 마지막 성공 버전을 자동으로 배포함
 set -euxo pipefail
-dnf install -y java-17-amazon-corretto-headless ruby
+dnf install -y java-17-amazon-corretto-headless nginx amazon-cloudwatch-agent ruby
 
 TOKEN=$(curl -sfX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
 REGION=$(curl -sf -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/region)

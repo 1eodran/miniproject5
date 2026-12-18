@@ -1,11 +1,17 @@
-# CodeDeploy (EC2 In-place): 기존 서비스 중지 → 파일 복사 → SSM 비밀값으로 시작 → 헬스체크
+# CodeDeploy (ASG In-place, 한 대씩): ALB에서 빼기 → 중지 → 복사 → 시작 → 헬스체크 → ALB에 다시 넣기
 version: 0.0
 os: linux
 files:
   - source: app.jar
     destination: /opt/re-view
+  - source: deploy/cloudwatch-agent.json
+    destination: /opt/re-view
   - source: deploy/re-view.service
     destination: /etc/systemd/system
+  - source: deploy/nginx/re-view.conf
+    destination: /etc/nginx/conf.d
+  - source: frontend-dist
+    destination: /var/www/re-view
 file_exists_behavior: OVERWRITE
 hooks:
   ApplicationStop:
@@ -13,7 +19,7 @@ hooks:
       timeout: 60
   ApplicationStart:
     - location: deploy/scripts/start.sh
-      timeout: 60
+      timeout: 120
   ValidateService:
     - location: deploy/scripts/validate.sh
       timeout: 150
