@@ -5,10 +5,10 @@ version: 0.2
 env:
   parameter-store:
     # @SpringBootTest가 실제 DB에 붙어 Flyway·스키마 검증을 하므로 필요
-    DB_URL: /re-view/DB_URL
-    DB_USERNAME: /re-view/DB_USERNAME
-    DB_PASSWORD: /re-view/DB_PASSWORD
-    JWT_SECRET: /re-view/JWT_SECRET
+    DB_URL: /team13/DB_URL
+    DB_USERNAME: /team13/DB_USERNAME
+    DB_PASSWORD: /team13/DB_PASSWORD
+    JWT_SECRET: /team13/JWT_SECRET
 
 phases:
   install:
