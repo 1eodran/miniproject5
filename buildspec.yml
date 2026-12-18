@@ -1,4 +1,5 @@
-# CodeBuild (백엔드 파이프라인 Build 단계): 테스트 → jar → CodeDeploy 묶음
+# CodeBuild (파이프라인 Build 단계): 백엔드 테스트·JAR + 프론트 빌드 → CodeDeploy 묶음 하나
+# 입력 아티팩트 2개: BackendSource(기본, miniproject5) + FrontendSource(miniproject4 miniproject5 브랜치)
 version: 0.2
 
 env:
@@ -13,19 +14,25 @@ phases:
   install:
     runtime-versions:
       java: corretto17
+      nodejs: 22
   build:
     commands:
       # CodePipeline 소스 zip은 실행 권한이 빠질 수 있음
-      - chmod +x gradlew
+      - chmod +x gradlew deploy/scripts/*.sh
       - ./gradlew test bootJar --no-daemon
       - cp build/libs/re_view-0.0.1-SNAPSHOT.jar app.jar
-      - chmod +x deploy/scripts/*.sh
+      # 같은 주소(CloudFront → ALB → nginx)로 API를 부르므로 상대경로. 하위 셸로 실행해 작업 폴더를 바꾸지 않음
+      - (cd "$CODEBUILD_SRC_DIR_FrontendSource/my-app" && npm ci && VITE_API_URL=/api/v1 npm run build)
+      - cp -r "$CODEBUILD_SRC_DIR_FrontendSource/my-app/dist" frontend-dist
 
 artifacts:
   files:
     - app.jar
     - appspec.yml
+    - frontend-dist/**/*
     - deploy/re-view.service
+    - deploy/nginx/re-view.conf
+    - deploy/cloudwatch-agent.json
     - deploy/scripts/*
 
 cache:

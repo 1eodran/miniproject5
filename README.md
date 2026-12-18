@@ -61,6 +61,8 @@ flowchart LR
 
 로그인한 회원의 데이터 요청은 React에서 Spring으로 갑니다. 표지 생성도 Spring이 OpenAI 키를 읽어 처리하고(로그인한 회원만), 생성된 이미지는 Spring이 회원의 서재 항목에 저장합니다. OpenAI 키는 브라우저나 프론트 서버에 두지 않습니다.
 
+AWS 배포 구성(CloudFront, ALB, Auto Scaling, 수동 승인 파이프라인, CloudWatch·SNS 알람)과 설정 순서는 [`deploy/README.md`](deploy/README.md)에 있습니다.
+
 ### 화면 흐름
 
 ```mermaid

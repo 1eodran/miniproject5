@@ -1,9 +1,0 @@
-# 프론트 파이프라인 Deploy 단계 (승인 뒤). 환경변수: FRONTEND_BUCKET, DISTRIBUTION_ID
-version: 0.2
-phases:
-  build:
-    commands:
-      # 해시가 붙은 JS·CSS를 먼저 올리고, 그 파일을 가리키는 index.html은 마지막에
-      - aws s3 sync . "s3://$FRONTEND_BUCKET" --delete --exclude index.html
-      - aws s3 cp index.html "s3://$FRONTEND_BUCKET/index.html" --cache-control no-cache
-      - aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths /index.html
