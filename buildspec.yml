@@ -1,0 +1,27 @@
+version: 0.2                      # 형식 버전. 항상 0.2로 고정
+
+env:
+  variables:
+    VITE_API_URL: "/api"          # 프론트가 API를 부를 주소 (CRA라면 REACT_APP_API_URL)
+
+phases:                           # 작업 단계들 (위에서부터 순서대로 실행)
+  install:                        # ① 도구 설치
+    runtime-versions:
+      java: corretto17            # Java 17 (프로젝트 버전에 맞추기)
+      nodejs: 20                  # Node.js 20
+  pre_build:                      # ② 준비
+    commands:
+      - cd $CODEBUILD_SRC_DIR_FrontendSrc && npm ci
+  build:                          # ③ 실제 빌드
+    commands:
+      - cd $CODEBUILD_SRC_DIR && chmod +x gradlew && ./gradlew test bootJar
+      - cd $CODEBUILD_SRC_DIR_FrontendSrc && npm run build
+  post_build:                     # ④ 결과물을 deploy 폴더 하나에 모으기
+    commands:
+      - mkdir -p $CODEBUILD_SRC_DIR/deploy/backend $CODEBUILD_SRC_DIR/deploy/frontend
+      - cp $CODEBUILD_SRC_DIR/build/libs/*.jar $CODEBUILD_SRC_DIR/deploy/backend/app.jar
+      - cp -r $CODEBUILD_SRC_DIR_FrontendSrc/dist/* $CODEBUILD_SRC_DIR/deploy/frontend/
+
+artifacts:                        # 다음 단계로 보낼 택배 상자
+  base-directory: deploy          # deploy 폴더 안의
+  files: ['**/*']                 # 모든 파일을 담기
