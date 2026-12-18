@@ -92,10 +92,10 @@ ASG가 새 서버를 띄우면 CodeDeploy가 마지막으로 성공한 버전을
 - 만든 뒤 배포 주소를 1번의 `CORS_ALLOWED_ORIGINS`에 넣습니다.
 
 ### 8. CodePipeline (V2)
-1. Source: GitHub (CodeConnections) 액션 2개
-   - `BackendSource`: `aivlestudy/miniproject5`, `main`
-   - `FrontendSource`: `aivlestudy/miniproject4`, `miniproject5` (이름을 정확히 이렇게: `buildspec.yml`이 `$CODEBUILD_SRC_DIR_FrontendSource`를 씀)
-2. Build: CodeBuild (Amazon Linux 표준 이미지 5.0), 입력 아티팩트 두 개, **기본 소스 `BackendSource`**
+1. Source: GitHub (CodeConnections) 액션 2개 (괄호 안은 **출력 아티팩트 이름**)
+   - 백엔드: `aivlestudy/miniproject5`, `main` (`BackendSource`, 생성 마법사가 만든 `SourceArtifact` 그대로여도 됨)
+   - 프론트: `aivlestudy/miniproject4`, `miniproject5` (**정확히 `FrontendSource`**: CodeBuild는 두 번째 소스 경로를 출력 아티팩트 이름으로 `$CODEBUILD_SRC_DIR_FrontendSource`에 넣고, `buildspec.yml`이 이 변수를 씀. 액션 이름은 상관없음)
+2. Build: CodeBuild (Amazon Linux 표준 이미지 5.0), 입력 아티팩트 두 개, **Primary source는 백엔드 아티팩트**
 3. **운영자 승인**: Manual approval, SNS `re-view-approval`
 4. Deploy: CodeDeploy `re-view`
 
