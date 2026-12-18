@@ -1,5 +1,5 @@
 # CodeBuild (파이프라인 Build 단계): 백엔드 테스트·JAR + 프론트 빌드 → CodeDeploy 묶음 하나
-# 입력 아티팩트 2개: BackendSource(기본, miniproject5) + FrontendSource(miniproject4 miniproject5 브랜치)
+# 입력 아티팩트 2개: 백엔드(Primary, miniproject5) + FrontendSource(miniproject4 miniproject5 브랜치, 출력 아티팩트 이름이 정확히 FrontendSource여야 함)
 version: 0.2
 
 env:
