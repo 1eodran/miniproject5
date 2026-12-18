@@ -42,7 +42,6 @@ RE: VIEW에서는 한 권의 책에 여러 독자의 표지가 생깁니다. 내
 flowchart LR
     UI["React<br/>회원의 브라우저"]
     API["Spring Boot<br/>localhost:8080"]
-    VITE["Vite 개발 서버<br/>localhost:5173"]
     DB[("PostgreSQL")]
     STORE["Supabase Storage"]
     AI["OpenAI Images API"]
@@ -50,18 +49,17 @@ flowchart LR
     UI -->|"회원 · 도서 · 독서 기록"| API
     API -->|"서재 데이터 · 표지 URL"| DB
     API -->|"표지 PNG"| STORE
-    UI -->|"표지 생성 요청"| VITE
-    VITE -->|"제목 · 저자 · 리뷰"| AI
+    API -->|"제목 · 저자 · 리뷰"| AI
 
     classDef client fill:#e7f4f0,stroke:#347665,color:#143e36
     classDef app fill:#eaf1fb,stroke:#53739d,color:#1f3653
     classDef external fill:#fff4df,stroke:#ac823a,color:#513a15
     class UI client
-    class API,VITE app
+    class API app
     class DB,STORE,AI external
 ```
 
-로그인한 회원의 데이터 요청은 React에서 Spring으로 갑니다. 표지 생성 요청은 Vite가 OpenAI 키를 읽어 처리하고, 생성된 이미지는 Spring이 회원의 서재 항목에 저장합니다.
+로그인한 회원의 데이터 요청은 React에서 Spring으로 갑니다. 표지 생성도 Spring이 OpenAI 키를 읽어 처리하고(로그인한 회원만), 생성된 이미지는 Spring이 회원의 서재 항목에 저장합니다. OpenAI 키는 브라우저나 프론트 서버에 두지 않습니다.
 
 ### 화면 흐름
 
@@ -105,8 +103,6 @@ miniproject5/                         # 백엔드 저장소 · main
 
 miniproject5-frontend/                # 4차 저장소 · miniproject5 브랜치
 └── my-app/
-    ├── vite.config.js                # 표지 생성 미들웨어 연결
-    ├── server/generateCover.js       # OpenAI 호출
     └── src/
         ├── App.jsx                   # 화면 전환과 서재 상태
         ├── api.js                    # 서버 요청과 토큰 재발급
@@ -141,6 +137,8 @@ JWT_SECRET=<Base64로 인코딩한 JWT 서명 키>
 SUPABASE_URL=https://<프로젝트 ID>.supabase.co
 SUPABASE_SECRET_KEY=<Storage 업로드 권한이 있는 서버 키>
 SUPABASE_STORAGE_BUCKET=book-covers
+
+OPENAI_API_KEY=<OpenAI 이미지 생성용 키>
 ```
 
 DB 계정에는 처음 실행할 때 테이블을 만들 권한이 필요합니다. 새 JWT 서명 키는 `openssl rand -base64 32`로 만들 수 있습니다. `SUPABASE_STORAGE_BUCKET`에는 Supabase에 만들어 둔 공개 버킷의 이름을 적습니다.
@@ -156,13 +154,7 @@ cd miniproject5
 
 ### 3. 프론트엔드 실행
 
-`miniproject5-frontend/my-app/.env`를 만듭니다. 위치는 `package.json`과 같은 폴더입니다. 변수 이름은 대문자 `OPEN_API_KEY`입니다.
-
-```dotenv
-OPEN_API_KEY=<OpenAI 이미지 생성용 키>
-```
-
-두 번째 터미널에서 실행합니다.
+두 번째 터미널에서 실행합니다. 프론트엔드에는 `.env`가 필요 없습니다.
 
 ```bash
 cd miniproject5-frontend/my-app
@@ -170,7 +162,7 @@ npm ci
 npm run dev -- --port 5173 --strictPort
 ```
 
-브라우저에서 `http://localhost:5173`을 열어 회원가입한 뒤 로그인합니다. 기본 설정은 로컬 백엔드의 8080 포트에 연결합니다. 백엔드 주소를 바꿨다면 프론트엔드 `.env`에 `VITE_API_URL`을 추가하고 `/api/v1`까지 포함한 주소를 적은 뒤 Vite를 다시 실행합니다. 실제 키와 비밀번호가 담긴 두 `.env` 파일은 제출 ZIP에서 제외합니다.
+브라우저에서 `http://localhost:5173`을 열어 회원가입한 뒤 로그인합니다. 기본 설정은 로컬 백엔드의 8080 포트에 연결합니다. 백엔드 주소를 바꿨다면 `my-app/.env`에 `VITE_API_URL`을 추가하고 `/api/v1`까지 포함한 주소를 적은 뒤 Vite를 다시 실행합니다. 실제 키와 비밀번호가 담긴 `.env` 파일은 제출 ZIP에서 제외합니다.
 
 ## 미션별 설계와 구현
 
@@ -244,15 +236,14 @@ Book book = bookRepository.findById(bookId)
 ```mermaid
 sequenceDiagram
     participant R as 책 상세 · React
-    participant V as Vite 서버
-    participant O as OpenAI
     participant B as Spring 서버
+    participant O as OpenAI
     participant S as Storage
 
-    R->>V: 제목·저자·리뷰와 품질
-    V->>O: 표지 한 장 생성 요청
-    O-->>V: PNG 이미지 데이터
-    V-->>R: b64_json
+    R->>B: 제목·저자·리뷰와 품질 (Bearer 토큰)
+    B->>O: 표지 한 장 생성 요청
+    O-->>B: PNG 이미지 데이터
+    B-->>R: b64Json
     R->>B: 내 서재 항목에 PNG Data URL 전송
     B->>S: PNG 파일 업로드
     S-->>B: 업로드 성공
@@ -262,7 +253,7 @@ sequenceDiagram
 
 | 단계 | 요청 | 결과 |
 | --- | --- | --- |
-| 생성 | Vite에 `POST /api/generate-cover` | `OPEN_API_KEY`로 `gpt-image-2`를 호출합니다. 선택한 품질(`low`, `medium`, `high`)로 1024×1536 PNG 한 장을 받아 `b64_json`으로 반환합니다. |
+| 생성 | Spring에 `POST /api/v1/covers/generate` | 서버의 `OPENAI_API_KEY`로 `gpt-image-2`를 호출합니다. 선택한 품질(`low`, `medium`, `high`)로 1024×1536 PNG 한 장을 받아 `b64Json`으로 반환합니다. DB를 쓰지 않아 생성을 기다리는 동안 DB 연결을 잡지 않습니다. |
 | 저장 | Spring에 `PATCH /api/v1/user-books/{userBookId}` | Spring이 PNG를 검증해 Storage에 올리고 공개 URL을 `user_book.cover_image_url`에 저장합니다. React가 이 URL로 책장과 상세 화면의 표지를 갱신합니다. |
 
 프론트엔드 `App.jsx`의 `handleGenerateCover`에서 생성 결과를 저장 요청으로 넘기는 코드입니다.
@@ -275,7 +266,7 @@ const saved = await updateBook(userBookId, { coverImageUrl }).catch((error) => {
 })
 ```
 
-표지 생성 경로는 Vite 개발 서버에 연결되어 있습니다. 시연할 때는 `npm run dev`로 프론트엔드를 실행합니다.
+표지 생성도 Spring API라서 프론트엔드를 정적 파일로 빌드해 배포해도 동작합니다.
 
 ## API 명세
 

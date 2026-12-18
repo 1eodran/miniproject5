@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
-// 명세 1.4 에러 코드 (AI_* 코드는 OpenAI 호출을 프론트에서 하므로 서버에 없음)
+// 명세 1.4 에러 코드
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
@@ -22,6 +22,10 @@ public enum ErrorCode {
     COVER_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "표지 파일은 6 MiB까지 저장할 수 있습니다."),
     COVER_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY, "표지를 저장소에 업로드하지 못했습니다."),
     COVER_STORAGE_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "표지 저장소 설정이 필요합니다."),
+    AI_SAFETY_REJECTED(HttpStatus.BAD_REQUEST, "AI 안전 필터에 걸렸습니다. 내용을 바꿔 다시 시도해 주세요."),
+    AI_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "AI 사용 한도를 넘었습니다. 잠시 후 다시 시도해 주세요."),
+    AI_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "AI 이미지 생성에 실패했습니다. 다시 시도해 주세요."),
+    AI_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "서버에 AI 설정이 없습니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
 
     private final HttpStatus status;
