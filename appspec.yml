@@ -1,0 +1,19 @@
+# CodeDeploy (EC2 In-place): 기존 서비스 중지 → 파일 복사 → SSM 비밀값으로 시작 → 헬스체크
+version: 0.0
+os: linux
+files:
+  - source: app.jar
+    destination: /opt/re-view
+  - source: deploy/re-view.service
+    destination: /etc/systemd/system
+file_exists_behavior: OVERWRITE
+hooks:
+  ApplicationStop:
+    - location: deploy/scripts/stop.sh
+      timeout: 60
+  ApplicationStart:
+    - location: deploy/scripts/start.sh
+      timeout: 60
+  ValidateService:
+    - location: deploy/scripts/validate.sh
+      timeout: 150

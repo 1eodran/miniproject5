@@ -1,0 +1,18 @@
+[Unit]
+Description=re:view Spring Boot API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=re-view
+# start.sh가 SSM Parameter Store /re-view/* 로 만드는 파일 (root만 읽기)
+EnvironmentFile=/etc/re-view.env
+WorkingDirectory=/opt/re-view
+ExecStart=/usr/bin/java -jar /opt/re-view/app.jar
+# SIGTERM(143)으로 끝나는 것은 정상 종료
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
