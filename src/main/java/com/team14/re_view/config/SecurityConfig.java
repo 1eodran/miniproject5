@@ -45,6 +45,8 @@ public class SecurityConfig {
                         // 컨트롤러가 던진 404·409 등이 /error로 넘어갈 때 401로 바뀌지 않도록
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(AUTH_PATH + "**").permitAll()
+                        // ALB 헬스체크는 토큰 없이 호출
+                        .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .bearerTokenResolver(skipAuthPaths())
